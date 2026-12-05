@@ -40,6 +40,7 @@ resource "aws_instance" "app" {
   }
 
   tags = {
-    Name = "${local.name_prefix}-ec2"
+    Name       = "${local.name_prefix}-ec2"
+    DataBucket = local.data_bucket_name
   }
 }

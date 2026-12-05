@@ -82,7 +82,18 @@ variable "subnet_cidr" {
 }
 
 variable "dataset_path" {
-  description = "Local path of the dataset file uploaded to S3."
+  description = "Local path of the dataset file that scripts/s3_bucket.sh uploads to S3."
   type        = string
   default     = "data/breast_cancer.csv"
+}
+
+variable "data_bucket_name" {
+  description = "Name of the S3 data bucket created by scripts/s3_bucket.sh. Leave empty to use <project>-<environment>-data-<account id>."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.data_bucket_name == "" || can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.data_bucket_name))
+    error_message = "data_bucket_name must be a valid S3 bucket name: 3-63 lowercase letters, digits, dots or hyphens."
+  }
 }

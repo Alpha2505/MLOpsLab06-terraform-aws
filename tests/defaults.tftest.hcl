@@ -1,7 +1,6 @@
-# Runs entirely offline: mock providers fake the AWS and random APIs,
+# Runs entirely offline: a mock provider fakes the AWS API,
 # so these tests need no credentials and create nothing in AWS.
 mock_provider "aws" {}
-mock_provider "random" {}
 
 run "network_is_private" {
   command = apply
@@ -56,54 +55,48 @@ run "instance_is_hardened" {
   }
 }
 
-run "bucket_is_versioned_encrypted_and_private" {
+run "data_bucket_name_is_derived_from_account" {
   command = apply
 
-  assert {
-    condition     = startswith(aws_s3_bucket.data.bucket, "bc-mlops-dev-data-")
-    error_message = "Bucket name should start with <project>-<environment>-data-."
+  # Pin the mocked account ID so the expected bucket name is exact.
+  override_data {
+    target = data.aws_caller_identity.current
+    values = {
+      account_id = "123456789012"
+    }
   }
 
   assert {
-    condition     = aws_s3_bucket_versioning.data.versioning_configuration[0].status == "Enabled"
-    error_message = "Bucket versioning must be enabled."
+    condition     = output.data_bucket_name == "bc-mlops-dev-data-123456789012"
+    error_message = "Bucket name should be <project>-<environment>-data-<account id>, matching scripts/s3_bucket.sh."
   }
 
   assert {
-    condition = one([
-      for r in aws_s3_bucket_server_side_encryption_configuration.data.rule :
-      r.apply_server_side_encryption_by_default[0].sse_algorithm
-    ]) == "AES256"
-    error_message = "Bucket must use AES256 server-side encryption."
+    condition     = output.dataset_s3_uri == "s3://bc-mlops-dev-data-123456789012/datasets/breast_cancer.csv"
+    error_message = "dataset_s3_uri should point to datasets/<file> in the data bucket."
   }
 
   assert {
-    condition = alltrue([
-      aws_s3_bucket_public_access_block.data.block_public_acls,
-      aws_s3_bucket_public_access_block.data.block_public_policy,
-      aws_s3_bucket_public_access_block.data.ignore_public_acls,
-      aws_s3_bucket_public_access_block.data.restrict_public_buckets,
-    ])
-    error_message = "All four S3 public access block settings must be on."
+    condition     = aws_instance.app.tags["DataBucket"] == "bc-mlops-dev-data-123456789012"
+    error_message = "EC2 instance should be tagged with the data bucket it uses."
   }
 }
 
-run "dataset_is_uploaded" {
+run "data_bucket_name_can_be_overridden" {
   command = apply
 
-  assert {
-    condition     = aws_s3_object.dataset.key == "datasets/breast_cancer.csv"
-    error_message = "Dataset should be uploaded under datasets/."
+  variables {
+    data_bucket_name = "my-team-ml-data"
   }
 
   assert {
-    condition     = aws_s3_object.dataset.etag == filemd5("data/breast_cancer.csv")
-    error_message = "Object etag should match the local file so changes trigger a re-upload."
+    condition     = output.data_bucket_name == "my-team-ml-data"
+    error_message = "data_bucket_name variable should override the derived name."
   }
 
   assert {
-    condition     = startswith(output.dataset_s3_uri, "s3://bc-mlops-dev-data-")
-    error_message = "dataset_s3_uri output should point into the data bucket."
+    condition     = aws_instance.app.tags["DataBucket"] == "my-team-ml-data"
+    error_message = "EC2 DataBucket tag should use the overridden name."
   }
 }
 
@@ -127,7 +120,7 @@ run "custom_variables_flow_through" {
   }
 
   assert {
-    condition     = startswith(aws_s3_bucket.data.bucket, "cancer-ml-staging-data-")
+    condition     = startswith(output.data_bucket_name, "cancer-ml-staging-data-")
     error_message = "Bucket name should use the custom project and environment."
   }
 }

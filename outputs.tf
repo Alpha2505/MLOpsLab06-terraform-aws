@@ -23,12 +23,12 @@ output "ami_id" {
   value       = data.aws_ami.al2023.id
 }
 
-output "bucket_name" {
-  description = "Name of the S3 data bucket."
-  value       = aws_s3_bucket.data.bucket
+output "data_bucket_name" {
+  description = "Name of the S3 data bucket (created by scripts/s3_bucket.sh)."
+  value       = local.data_bucket_name
 }
 
 output "dataset_s3_uri" {
-  description = "S3 URI of the uploaded dataset."
-  value       = "s3://${aws_s3_bucket.data.bucket}/${aws_s3_object.dataset.key}"
+  description = "S3 URI the dataset is uploaded to by scripts/s3_bucket.sh."
+  value       = "s3://${local.data_bucket_name}/${local.dataset_key}"
 }

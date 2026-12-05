@@ -1,6 +1,5 @@
 # Each run feeds in a bad value and expects Terraform to reject it.
 mock_provider "aws" {}
-mock_provider "random" {}
 
 run "rejects_disallowed_region" {
   command = plan
@@ -49,4 +48,12 @@ run "rejects_subnet_larger_than_vpc" {
     subnet_cidr = "10.20.0.0/16"
   }
   expect_failures = [aws_subnet.private]
+}
+
+run "rejects_invalid_bucket_name" {
+  command = plan
+  variables {
+    data_bucket_name = "My_Bucket"
+  }
+  expect_failures = [var.data_bucket_name]
 }
