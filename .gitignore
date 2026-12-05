@@ -1,0 +1,16 @@
+# Terraform local state and plugins
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+# Variable files can hold personal values; keep only the example
+*.tfvars
+!terraform.tfvars.example
+# Never commit credentials
+.env
+*credentials*
+# OS
+.DS_Store
